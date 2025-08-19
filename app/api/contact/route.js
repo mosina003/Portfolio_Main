@@ -1,20 +1,14 @@
-import axios from 'axios';
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 
-// Create and configure Nodemailer transporter
+// Create and configure Nodemailer transporter for SendGrid
 const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  host: 'smtp.gmail.com',
-  port: 587,
-  secure: false, 
+  service: 'SendGrid',
   auth: {
-    user: process.env.EMAIL_ADDRESS,
-    pass: process.env.GMAIL_PASSKEY, 
+    user: 'apikey',
+    pass: process.env.SENDGRID_API_KEY,
   },
 });
-
-// Helper function to send a message via Telegram
 
 // HTML email template
 const generateEmailTemplate = (name, email, userMessage) => `
@@ -32,24 +26,23 @@ const generateEmailTemplate = (name, email, userMessage) => `
   </div>
 `;
 
-// Helper function to send an email via Nodemailer
 async function sendEmail(payload, message) {
   const { name, email, message: userMessage } = payload;
-  
+
   const mailOptions = {
-    from: "Portfolio", 
-    to: process.env.EMAIL_ADDRESS, 
-    subject: `New Message From ${name}`, 
-    text: message, 
-    html: generateEmailTemplate(name, email, userMessage), 
-    replyTo: email, 
+    from: process.env.EMAIL_ADDRESS, // Verified sender email in SendGrid
+    to: process.env.EMAIL_ADDRESS,   // Your own address
+    subject: `New Message From ${name}`,
+    text: message,
+    html: generateEmailTemplate(name, email, userMessage),
+    replyTo: email,                  // User's email
   };
-  
+
   try {
     await transporter.sendMail(mailOptions);
     return true;
   } catch (error) {
-    console.error('Error while sending email:', error.message);
+    console.error('Error while sending email:', error);
     return false;
   }
 };
@@ -60,7 +53,6 @@ export async function POST(request) {
     const { name, email, message: userMessage } = payload;
     const message = `New message from ${name}\n\nEmail: ${email}\n\nMessage:\n\n${userMessage}\n\n`;
 
-    // Send email only
     const emailSuccess = await sendEmail(payload, message);
 
     if (emailSuccess) {
@@ -75,7 +67,7 @@ export async function POST(request) {
       message: 'Failed to send email.',
     }, { status: 500 });
   } catch (error) {
-    console.error('API Error:', error.message);
+    console.error('API Error:', error);
     return NextResponse.json({
       success: false,
       message: 'Server error occurred.',
